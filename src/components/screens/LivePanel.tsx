@@ -13,27 +13,25 @@ interface LiveStatus {
   agentRunning: boolean;
   error: string | null;
   startedAt: string | null;
-  changed: string[];
 }
 
-// impeccable live: 새 탭에서 화면 요소를 눌러 변형을 만들고 고른 뒤, 바뀐 화면을 가져온다.
+// impeccable live: 화면 요소를 눌러 변형을 만들고 고른다. 바뀐 화면은 화면 미리보기에 후보 슬라이드로 나온다.
 // 앱 안에서는 다른 호스트 이름(localhost↔127.0.0.1)으로 띄운다: 에이전트가 고치는 화면이 앱과 같은 출처에서 돌지 않게 한다 (live.js는 그대로 돈다).
 function isolatedOrigin(): string {
   const host = location.hostname === 'localhost' ? '127.0.0.1' : 'localhost';
   return `${location.protocol}//${host}${location.port ? `:${location.port}` : ''}`;
 }
 
-export function LivePanel({ projectId, name, refresh, onActiveChange }: {
+export function LivePanel({ projectId, name, onActiveChange }: {
   projectId: number;
   name: string;
-  refresh: () => Promise<void>;
   onActiveChange?: (active: boolean) => void;
 }) {
   const agent = useAgentChoice();
   const url = `/api/projects/${projectId}/live`;
   const [status, setStatus] = useState<LiveStatus | null>(null);
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ tone: 'error' | 'info' | 'warn'; text: string; items?: string[] } | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try { setStatus(await api<LiveStatus>('GET', url)); } catch { /* 상태를 못 읽으면 마지막 값을 둔다 */ }
@@ -52,7 +50,7 @@ export function LivePanel({ projectId, name, refresh, onActiveChange }: {
     setBusy(true);
     setMsg(null);
     try { await fn(); } catch (e) {
-      setMsg({ tone: 'error', text: e instanceof ApiRequestError ? e.message : '요청을 처리하지 못했습니다.' });
+      setMsg(e instanceof ApiRequestError ? e.message : '요청을 처리하지 못했습니다.');
     } finally {
       setBusy(false);
       await load();
@@ -66,19 +64,9 @@ export function LivePanel({ projectId, name, refresh, onActiveChange }: {
       throw new ApiRequestError(res.status, 'live', e.message ?? 'live를 시작하지 못했습니다.');
     }
   });
-  const importAll = () => act(async () => {
-    const r = await api<{ saved: string[]; skipped: { path: string; reason: string }[] }>('POST', `${url}/import`);
-    setMsg({
-      tone: r.skipped.length > 0 ? 'warn' : 'info',
-      text: r.saved.length > 0 ? `${r.saved.length}개 화면을 가져왔습니다.` : '가져온 화면이 없습니다.',
-      items: r.skipped.map((s) => `${s.path}: ${s.reason}`),
-    });
-    await refresh();
-  });
   const stop = () => act(() => api('DELETE', url));
 
   if (!status) return null;
-  const changed = status.changed.length;
 
   return (
     <section className="stack" aria-label="impeccable live">
@@ -88,12 +76,10 @@ export function LivePanel({ projectId, name, refresh, onActiveChange }: {
             impeccable live로 다듬기
           </Button>
           {status.otherProject !== null && <span className="caption">{`프로젝트 ${status.otherProject}에서 live가 열려 있습니다.`}</span>}
-          {changed > 0 && <Button variant="primary" disabled={busy} onClick={() => void importAll()}>가져오기 · {changed}개</Button>}
         </div>
       ) : (
         <div className="row">
           <a className="btn btn-secondary" href={`/screens/${name}.html`} target="_blank" rel="noopener">새 탭에서 열기</a>
-          <Button variant="primary" disabled={busy || changed === 0} onClick={() => void importAll()}>가져오기 · {changed}개</Button>
           {!status.agentRunning && <Button variant="utility" disabled={busy} onClick={() => void start()}>에이전트 다시 시작</Button>}
           <Button variant="utility" disabled={busy} onClick={() => void stop()}>live 종료</Button>
           <span className="caption">
@@ -111,12 +97,7 @@ export function LivePanel({ projectId, name, refresh, onActiveChange }: {
         />
       )}
       {status.error && <Notice tone="error" title="live 에이전트 오류"><p className="notice-body">{status.error}</p></Notice>}
-      {msg && (
-        <Notice tone={msg.tone}>
-          <p className="notice-body">{msg.text}</p>
-          {msg.items && msg.items.length > 0 && <ul className="caption">{msg.items.map((i) => <li key={i}>{i}</li>)}</ul>}
-        </Notice>
-      )}
+      {msg && <Notice tone="error"><p className="notice-body">{msg}</p></Notice>}
     </section>
   );
 }

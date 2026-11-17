@@ -12,7 +12,7 @@ import { log } from '@/lib/log';
 
 // impeccable live: 브라우저에서 화면 요소를 골라 변형을 만들고 고르는 모드.
 // 앱이 화면을 작업 폴더로 내보내고, impeccable 보조 서버를 띄우고, 에이전트(Claude·Codex)가 그 폴더에서 이벤트를 받아 파일을 고친다.
-// 결과는 사용자가 "가져오기"를 눌러야 프로젝트에 들어간다.
+// 바뀐 화면은 후보로 보이고, 사용자가 후보를 골라야 프로젝트에 들어간다.
 // shortcut: 보조 서버가 포트 하나를 쓰므로 앱 전체에서 세션은 하나뿐이다. 여럿이 필요하면 포트를 세션마다 나눈다.
 
 export interface LiveStatus {
@@ -128,21 +128,37 @@ export function liveStatus(projectId: number): LiveStatus {
   };
 }
 
-// 바뀐 화면을 프로젝트에 저장한다. 직전 본문은 되돌리기로 남긴다.
-export function importLive(projectId: number): { saved: string[]; skipped: { path: string; reason: string }[] } {
+// 작업 폴더의 화면이 저장할 수 있는 후보인지 본다. 막히면 이유를 준다.
+function checkScreen(projectId: number, baseline: Record<string, string>, p: string) {
+  const html = strip(readScreen(liveDir(projectId), p) ?? '').trim() + '\n';
+  const cur = getDocument(projectId, p);
+  const reason = !cur ? '프로젝트에 없는 화면입니다'
+    : CHOOSING.test(html) ? '변형을 고르는 중입니다. 브라우저에서 Accept나 Discard를 마친 뒤 가져오세요'
+    : LEFTOVER.test(html) ? cleanupReason(projectId)
+    : /<script/i.test(html) ? '스크립트가 들어 있어 가져오지 않았습니다'
+    : !same(cur.content, baseline[p]) ? '내보낸 뒤 앱에서 화면이 바뀌었습니다 (덮어쓰지 않음)'
+    : cur.status === 'approved' ? '승인된 화면입니다. 승인을 취소한 뒤 바꿀 수 있습니다'
+    : null;
+  return { html, cur, reason };
+}
+
+// 화면 하나의 live 후보. 아직 고르거나 정리하는 중인 화면은 후보가 아니다 (null). 승인된 화면은 보여 주되 막는다.
+export function liveCandidate(projectId: number, p: string): { html: string; blocked: string | null } | null {
+  if (!fs.existsSync(liveDir(projectId)) || !changedScreens(projectId).includes(p)) return null;
+  const { html, cur, reason } = checkScreen(projectId, readBaseline(liveDir(projectId)), p);
+  if (reason && cur?.status !== 'approved') return null;
+  return { html, blocked: reason };
+}
+
+// 바뀐 화면(only를 주면 그 화면만)을 프로젝트에 저장한다. 직전 본문은 되돌리기로 남긴다.
+export function importLive(projectId: number, only?: string): { saved: string[]; skipped: { path: string; reason: string }[] } {
   const dir = liveDir(projectId);
   const baseline = readBaseline(dir);
   const saved: string[] = [];
   const skipped: { path: string; reason: string }[] = [];
-  for (const p of changedScreens(projectId)) {
-    const html = strip(readScreen(dir, p) ?? '').trim() + '\n';
-    const cur = getDocument(projectId, p);
-    if (!cur) skipped.push({ path: p, reason: '프로젝트에 없는 화면입니다' });
-    else if (CHOOSING.test(html)) skipped.push({ path: p, reason: '변형을 고르는 중입니다. 브라우저에서 Accept나 Discard를 마친 뒤 가져오세요' });
-    else if (LEFTOVER.test(html)) skipped.push({ path: p, reason: cleanupReason(projectId) });
-    else if (/<script/i.test(html)) skipped.push({ path: p, reason: '스크립트가 들어 있어 가져오지 않았습니다' });
-    else if (!same(cur.content, baseline[p])) skipped.push({ path: p, reason: '내보낸 뒤 앱에서 화면이 바뀌었습니다 (덮어쓰지 않음)' });
-    else if (cur.status === 'approved') skipped.push({ path: p, reason: '승인된 화면입니다. 승인을 취소한 뒤 가져오세요' });
+  for (const p of changedScreens(projectId).filter((x) => !only || x === only)) {
+    const { html, cur, reason } = checkScreen(projectId, baseline, p);
+    if (reason || !cur) skipped.push({ path: p, reason: reason ?? '프로젝트에 없는 화면입니다' });
     else {
       tx(() => {
         updateDocument(projectId, p, { content: html, previousContent: cur.content, upstreamChanged: false });

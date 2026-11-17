@@ -59,6 +59,20 @@ export function ScreenPanel({
   const previewBox = useRef<HTMLDivElement>(null);
   // live가 열려 있으면 위의 live 화면이 작업본이다. 저장된 화면 미리보기는 가져오기 전까지 옛 내용이라 숨긴다.
   const [liveActive, setLiveActive] = useState(false);
+  // live에서 바뀐 화면은 후보로 받아 저장본과 슬라이드로 넘겨 본다. 고르면 저장한다.
+  const [candidate, setCandidate] = useState<{ html: string; blocked: string | null } | null>(null);
+  const [slide, setSlide] = useState<0 | 1>(0);
+  const [applying, setApplying] = useState(false);
+  const candidateUrl = `/api/projects/${projectId}/live/candidate?path=${encodeURIComponent(path)}`;
+  const content = doc?.content;
+  useEffect(() => {
+    if (liveActive) return;
+    let stale = false;
+    api<{ candidate: { html: string; blocked: string | null } | null }>('GET', candidateUrl)
+      .then((r) => { if (!stale) { setCandidate(r.candidate); if (!r.candidate) setSlide(0); } })
+      .catch(() => {});
+    return () => { stale = true; };
+  }, [candidateUrl, liveActive, content]);
 
   // 링크를 눌러 이 화면으로 왔으면 흐름을 따라가기 좋게 화면을 가운데로 맞춘다.
   useEffect(() => {
@@ -94,6 +108,20 @@ export function ScreenPanel({
       return;
     }
     onLinkNavigate(target);
+  }
+
+  async function applyCandidate() {
+    setApplying(true);
+    setMsg(null);
+    try {
+      const r = await api<{ saved: string[]; skipped: { path: string; reason: string }[] }>('POST', `/api/projects/${projectId}/live/import`, { path });
+      if (r.skipped.length > 0) setMsg({ tone: 'error', text: r.skipped[0].reason });
+      else { setSlide(0); await refresh(); }
+    } catch (e) {
+      setMsg({ tone: 'error', text: e instanceof Error ? e.message : '후보를 적용하지 못했습니다.' });
+    } finally {
+      setApplying(false);
+    }
   }
 
   async function generate(feedbackText?: string) {
@@ -159,7 +187,7 @@ export function ScreenPanel({
       </header>
 
       <DocActions projectId={projectId} doc={doc} disabled={run.running} refresh={refresh} />
-      {doc.status !== 'empty' && <LivePanel projectId={projectId} name={nameOf(path)} refresh={refresh} onActiveChange={setLiveActive} />}
+      {doc.status !== 'empty' && <LivePanel projectId={projectId} name={nameOf(path)} onActiveChange={setLiveActive} />}
 
       {msg && (
         <Notice tone={msg.tone} title={msg.tone === 'error' ? '처리하지 못했습니다' : undefined}>
@@ -197,6 +225,19 @@ export function ScreenPanel({
 
       {doc.status !== 'empty' && !liveActive && (
         <div className="stack">
+          {candidate && (
+            <div className="row" role="group" aria-label="후보 넘기기">
+              <Button variant="utility" disabled={slide === 0} onClick={() => setSlide(0)} aria-label="저장본 보기">‹</Button>
+              <span className="caption">{slide === 0 ? '저장본' : '후보'} {slide + 1}/2</span>
+              <Button variant="utility" disabled={slide === 1} onClick={() => setSlide(1)} aria-label="후보 보기">›</Button>
+              {slide === 1 && (
+                <Button variant="primary" disabled={applying || locked || candidate.blocked !== null} onClick={() => void applyCandidate()}>
+                  이 후보로 바꾸기
+                </Button>
+              )}
+              {slide === 1 && candidate.blocked && <span className="caption">{candidate.blocked}</span>}
+            </div>
+          )}
           <div className="row">
             {loadInfo?.frame === 'page' && (
               <>
@@ -224,7 +265,7 @@ export function ScreenPanel({
           <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start', flexWrap: 'wrap' }}>
             <div ref={previewBox} style={{ flex: '1 1 390px', minWidth: 0 }}>
               <ScreenPreview
-                html={doc.content}
+                html={slide === 1 && candidate ? candidate.html : doc.content}
                 width={width}
                 mode="off"
                 highlight={null}

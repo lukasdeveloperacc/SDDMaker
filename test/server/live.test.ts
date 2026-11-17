@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createProject, getDocument, insertEmptyDocuments, updateDocument } from '@/server/db';
-import { changedScreens, importLive, liveDir, liveStatus, prepareWorkspace, setLiveForTest } from '@/server/live';
+import { changedScreens, importLive, liveCandidate, liveDir, liveStatus, prepareWorkspace, setLiveForTest } from '@/server/live';
 import { GET as screenGET } from '@/app/screens/[file]/route';
 import { ctx } from '../helpers/route';
 
@@ -74,6 +74,28 @@ describe('impeccable live 작업 폴더', () => {
     fs.writeFileSync(file(p.id, 'screens/a.html'), A.replace('<h1>A</h1>', '<script>x()</script>'));
     expect(importLive(p.id).skipped[0].reason).toContain('스크립트');
     expect(getDocument(p.id, 'screens/a.html')!.content).toBe(A);
+  });
+});
+
+describe('live 후보', () => {
+  it('바뀐 화면은 후보가 되고, 고른 화면만 저장한다. 고르거나 정리하는 중인 화면은 후보가 아니다', () => {
+    const p = project();
+    prepareWorkspace(p.id);
+    expect(liveCandidate(p.id, 'screens/a.html')).toBeNull(); // 바뀐 게 없다
+    fs.writeFileSync(file(p.id, 'screens/a.html'), INJECTED(A.replace('A', '새 A')));
+    fs.writeFileSync(file(p.id, 'screens/b.html'), A.replace('A', '새 B'));
+    const c = liveCandidate(p.id, 'screens/a.html')!;
+    expect(c.blocked).toBeNull();
+    expect(c.html).toContain('새 A');
+    expect(c.html).not.toContain('live.js'); // 주입한 스크립트는 지운다
+    expect(liveCandidate(p.id, 'screens/b.html')?.blocked).toContain('승인'); // 승인된 화면은 보이되 막힌다
+
+    expect(importLive(p.id, 'screens/a.html')).toEqual({ saved: ['screens/a.html'], skipped: [] });
+    expect(changedScreens(p.id)).toEqual(['screens/b.html']); // b는 그대로 남는다
+    expect(liveCandidate(p.id, 'screens/a.html')).toBeNull();
+
+    fs.writeFileSync(file(p.id, 'screens/a.html'), A.replace('<h1>A</h1>', '<!-- impeccable-carbonize-start x --><h1>v</h1>'));
+    expect(liveCandidate(p.id, 'screens/a.html')).toBeNull();
   });
 });
 
