@@ -142,6 +142,14 @@ describe('tracked source migration', () => {
     expect(inventoryForMigration(id).plan.entries.map(row => row.omissionReason)).toEqual(['instruction_file', 'no_sources']);
   });
 
+  it('includes product code when the only Markdown is a README and a license', () => {
+    const id = fixture({ 'README.md': '# App', 'LICENSE.md': 'License terms', 'src/main.ts': 'export const start = true;' });
+    const { entries } = inventoryForMigration(id).plan;
+    expect(entries.map(row => [row.sourcePath, row.kind])).toEqual([
+      ['LICENSE.md', 'document'], ['README.md', 'document'], ['src/main.ts', 'code'],
+    ]);
+  });
+
   it('resumes an interrupted plan and handles repositories without documents', async () => {
     const files = Object.fromEntries(Array.from({ length: 44 }, (_, i) => [`src/feature-${i}.ts`, 'export const enabled = true;']));
     const id = fixture(files);

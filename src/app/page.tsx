@@ -52,7 +52,7 @@ export default function Page() {
         <h1 className="h2">프로젝트</h1>
         {!showCreate && (
           <Button type="button" onClick={() => setShowCreate(true)}>
-            새 프로젝트
+            프로젝트 시작하기
           </Button>
         )}
       </div>
@@ -76,9 +76,9 @@ export default function Page() {
 
       {projects === null && !loadError && <p className="caption" role="status">불러오는 중…</p>}
 
-      {projects !== null && projects.length === 0 && (
+      {projects !== null && projects.length === 0 && !showCreate && (
         <Card>
-          <p>아직 프로젝트가 없습니다. &apos;새 프로젝트&apos;로 SDD 문서를 만들 앱을 등록하세요.</p>
+          <p>만들고 싶은 앱이 있나요? 아이디어를 적어 개발 계획을 만들거나, GitHub에 있는 코드로 프로젝트 문서를 만들 수 있어요.</p>
         </Card>
       )}
 

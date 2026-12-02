@@ -43,7 +43,7 @@ function ideaText(idea: string, repo: string | null | undefined): string {
 function docInstruction(i: { path: string; screenNames: string[]; repo?: { name: string; baseline?: string } }): string[] {
   if (i.path === '0-PRODUCT.md') return [PRODUCT_RULE];
   if (i.path === '4-USERFLOW.md') {
-    return [FLOW_RULE];
+    return i.repo ? [FLOW_RULE, '처음 쓰는 사람이 따라 할 수 있게 실제 시작 위치, 할 일, 성공했을 때 보이는 결과를 순서대로 설명한다. 화면이 없는 도구는 코드에서 확인한 명령어나 API 호출을 시작 위치로 쓴다.'] : [FLOW_RULE];
   }
   if (i.path === BASELINE_DOC) {
     return [

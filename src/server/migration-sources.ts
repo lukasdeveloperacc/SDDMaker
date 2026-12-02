@@ -121,8 +121,7 @@ export function inventoryForMigration(id: number): MigrationInventory {
     }
     entries.push(item);
   }
-  // Repositories with only a README still need implementation entry points in their plan.
-  if (!entries.some((row) => row.originalText && !/\/README(?:\.[^.]+)?\.md$/i.test('/' + row.sourcePath))) {
+  if (!entries.some((row) => row.originalText && !/^(?:README|LICEN[CS]E)(?:\.[^.]+)?\.md$/i.test(path.posix.basename(row.sourcePath)))) {
     for (const file of sources.keys()) entries.push(entry(file, 'code', path.posix.basename(file)));
   }
   if (entries.every((row) => row.omissionReason === 'instruction_file')) {

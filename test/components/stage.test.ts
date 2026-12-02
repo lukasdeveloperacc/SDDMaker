@@ -93,6 +93,7 @@ describe('StageNav 화면 정의서', () => {
   it('저장소 프로젝트도 화면 정의서 그룹을 보여 준다 (화면 링크가 있으면 프로토타입을 만든다)', () => {
     const html = render('octo/app');
     expect(html).toContain('화면 정의서');
+    expect(html).toContain('무엇을 만들까요?');
     expect(html).toContain('screens/a.md');
   });
 

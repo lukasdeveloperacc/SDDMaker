@@ -20,7 +20,7 @@ async function input(el: HTMLInputElement | HTMLTextAreaElement, value: string) 
   });
 }
 function field(label: string) { const target = [...host.querySelectorAll('label')].find((item) => item.textContent?.trim() === label); return target ? document.getElementById(target.htmlFor) as HTMLInputElement | HTMLTextAreaElement : null; }
-function submitButton() { return [...host.querySelectorAll<HTMLButtonElement>('button')].find((item) => item.textContent?.trim() === '만들기')!; }
+function submitButton() { return host.querySelector<HTMLButtonElement>('button[type="submit"]')!; }
 async function submitFromButton() {
   const button = submitButton();
   button.focus();
@@ -31,6 +31,19 @@ function described(el: HTMLElement) { const id = el.getAttribute('aria-described
 function json(status: number, body: unknown) { return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }); }
 
 describe('CreateProjectForm mode interactions', () => {
+  it('shows only the selected path’s required fields before optional settings are opened', async () => {
+    await render();
+    expect(submitButton().textContent).toBe('아이디어로 프로젝트 만들기');
+    expect(field('프로젝트 이름')!.closest('details')).toBeNull();
+    expect(host.querySelector('details')!.open).toBe(false);
+    await click(host.querySelector<HTMLInputElement>('input[value="existing"]')!);
+    expect(submitButton().textContent).toBe('저장소 불러오기');
+    expect(field('GitHub 저장소')!.closest('details')).toBeNull();
+    const options = field('프로젝트 이름 (선택)')!.closest('details')!;
+    expect(options.open).toBe(false);
+    await click(options.querySelector('summary')!);
+    expect(options.open).toBe(true);
+  });
   it('previews a selected service, associates a missing directory error, and submits the corrected path', async () => {
     await render();
     await click(host.querySelector<HTMLInputElement>('input[name="project-mode"][value="existing"]')!);
@@ -39,6 +52,7 @@ describe('CreateProjectForm mode interactions', () => {
     await input(scope, '../other');
     await submitFromButton();
     expect(fetchMock).not.toHaveBeenCalled();
+    expect(scope.closest('details')!.open).toBe(true);
     expect(document.activeElement).toBe(scope);
     await input(scope, 'services/data');
     expect(host.textContent).toContain('services/data/docs/');

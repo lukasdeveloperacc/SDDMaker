@@ -181,6 +181,7 @@ describe('저장소 모드 프롬프트', () => {
   it('흐름 문서는 저장소 프로젝트에서도 화면 링크를 넣게 한다', () => {
     const prompt = buildDocumentPrompt({ ...base, path: '4-USERFLOW.md', repo: { name: repo } });
     expect(prompt).toContain('screens/<화면>.html');
+    expect(prompt).toContain('실제 시작 위치, 할 일, 성공했을 때 보이는 결과');
   });
 
   it('저장소 프로젝트의 화면은 구현됨·근거 규칙 없이 새 화면처럼 만들고 저장소 가드만 둔다', () => {

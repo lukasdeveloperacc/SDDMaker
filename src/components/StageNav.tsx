@@ -40,8 +40,17 @@ export const STATUS_TEXT: Record<DocumentView['status'], { text: string; tone: '
   approved: { text: '승인', tone: 'success' },
 };
 
+const documentLabels: Record<string, string> = {
+  '0-PRODUCT.md': '무엇을 만들까요?',
+  '1-SYSTEM-ARCHITECTURE.md': '어떻게 구성되나요?',
+  '3-DATABASE.md': '어떤 정보를 저장하나요?',
+  '4-USERFLOW.md': '어떻게 사용하나요?',
+  'changes/001-mvp.md': '처음 개발할 순서',
+  'changes/001-baseline.md': '현재 기능 정리',
+};
+
 function docLabel(d: DocumentView): string {
-  return d.kind === 'requirement' || d.kind === 'screen' ? d.name : d.path;
+  return documentLabels[d.path] ?? d.name;
 }
 
 function docBadges(d: DocumentView): ReactNode[] {

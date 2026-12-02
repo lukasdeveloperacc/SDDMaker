@@ -100,7 +100,10 @@ export function CreateProjectForm({ onCancel }: { onCancel: () => void }) {
   };
 
   useEffect(() => {
-    formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+    const invalid = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    const options = invalid?.closest('details');
+    if (options) options.open = true;
+    invalid?.focus();
   }, [errors]);
 
   async function submit(e: FormEvent<HTMLFormElement>) {
@@ -129,18 +132,42 @@ export function CreateProjectForm({ onCancel }: { onCancel: () => void }) {
     }
   }
 
-  const submitLabel = busy ? (hasRepo ? '저장소를 받는 중…' : '만드는 중…') : errorView?.retry ? '다시 시도' : '만들기';
+  const projectFields = (
+    <>
+      <TextInput
+        label={hasRepo ? '프로젝트 이름 (선택)' : '프로젝트 이름'}
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        required={!hasRepo}
+        placeholder={hasRepo ? '비우면 저장소 이름을 씁니다' : '예: 우리 반 준비물 알림장'}
+        error={errors.name}
+      />
+      <TextArea
+        label={hasRepo ? '아이디어 (선택)' : '아이디어'}
+        value={idea}
+        onChange={(e) => setIdea(e.target.value)}
+        required={!hasRepo}
+        placeholder="예: 내일 필요한 준비물을 친구들과 함께 확인하고 싶어요."
+        error={errors.idea}
+      />
+    </>
+  );
+
+  const submitLabel = busy ? (hasRepo ? '저장소를 받는 중…' : '만드는 중…') : errorView?.retry ? '다시 시도' : hasRepo ? '저장소 불러오기' : '아이디어로 프로젝트 만들기';
 
   return (
     <Card>
       <form ref={formRef} onSubmit={submit} noValidate>
         <fieldset disabled={busy} style={stack}>
-          <h2 className="title">새 프로젝트</h2>
+          <h2 className="title">프로젝트 시작하기</h2>
           <fieldset className="row" style={{ border: 0, padding: 0, margin: 0 }}>
-            <legend className="caption">시작 방식</legend>
-            <label><input type="radio" name="project-mode" value="existing" checked={mode === 'existing'} onChange={() => changeMode('existing')} /> 기존 프로젝트</label>
-            <label><input type="radio" name="project-mode" value="new" checked={mode === 'new'} onChange={() => changeMode('new')} /> 새 프로젝트</label>
+            <legend>어디에서 시작할까요?</legend>
+            <label><input type="radio" name="project-mode" value="new" checked={!hasRepo} onChange={() => changeMode('new')} /> 아이디어로 시작</label>
+            <label><input type="radio" name="project-mode" value="existing" checked={hasRepo} onChange={() => changeMode('existing')} /> GitHub 저장소로 시작</label>
           </fieldset>
+          <p className="caption">{hasRepo
+            ? 'GitHub에서 프로젝트 주소를 복사해 넣으세요. 코드를 불러온 뒤 문서 초안을 만들 수 있어요.'
+            : '만들고 싶은 앱에 이름을 붙이고 한 줄로 설명해 주세요. 다음 화면에서 질문에 답하며 계획을 정리할 수 있어요.'}</p>
           {errorView && (
             <Notice tone="error" title="오류">
               {errorView.message}
@@ -160,33 +187,27 @@ export function CreateProjectForm({ onCancel }: { onCancel: () => void }) {
               setRepo(e.target.value);
               setErrors((prev) => errorsAfterRepoChange(prev, e.target.value));
             }}
-            placeholder="owner/repo 또는 https://github.com/owner/repo"
+            placeholder="예: https://github.com/octocat/Hello-World"
             error={errors.repo}
           />}
-          {hasRepo && <>
-            <TextInput label="서비스 경로 (선택)" value={servicePath}
-              placeholder="비우면 저장소 루트"
-              onChange={(event) => { setServicePath(event.target.value); setErrors((old) => ({ ...old, servicePath: undefined })); }}
-              error={errors.servicePath} />
-            {scope !== null && <div className="caption migration-paths">
-              <p>읽을 코드 <code>{scope ? scope + '/' : './'}</code></p>
-              <p>원문 및 결과 문서 <code>{serviceDocsDir(scope)}/</code></p>
-            </div>}
-          </>}
-          <TextInput
-            label={hasRepo ? '프로젝트 이름 (선택)' : '프로젝트 이름'}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder={hasRepo ? '비우면 저장소 이름을 씁니다' : undefined}
-            error={errors.name}
-          />
-          <TextArea
-            label={hasRepo ? '아이디어 (선택)' : '아이디어'}
-            value={idea}
-            onChange={(e) => setIdea(e.target.value)}
-            error={errors.idea}
-          />
-          <DesignDocInput value={designMd} onChange={setDesignMd} />
+          {!hasRepo && projectFields}
+          <details key={mode}>
+            <summary>{hasRepo ? '선택 사항 · 읽을 폴더, 이름, 아이디어, 디자인' : '선택 사항 · 디자인 문서 추가'}</summary>
+            <div style={stack}>
+              {hasRepo && <>
+                <TextInput label="서비스 경로 (선택)" value={servicePath}
+                  placeholder="예: apps/web (비우면 저장소 전체)"
+                  onChange={(event) => { setServicePath(event.target.value); setErrors((old) => ({ ...old, servicePath: undefined })); }}
+                  error={errors.servicePath} />
+                {scope !== null && <div className="caption migration-paths">
+                  <p>읽을 코드 <code>{scope ? scope + '/' : './'}</code></p>
+                  <p>원문 및 결과 문서 <code>{serviceDocsDir(scope)}/</code></p>
+                </div>}
+                {projectFields}
+              </>}
+              <DesignDocInput value={designMd} onChange={setDesignMd} />
+            </div>
+          </details>
           <div style={row}>
             <Button type="submit" disabled={busy}>
               {submitLabel}

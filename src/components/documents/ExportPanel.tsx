@@ -83,6 +83,16 @@ export function ExportPanel({ projectId, detail }: { projectId: number; detail: 
         </div>
       )}
 
+      {gate.ok && (
+        <Notice tone="info" title={repo ? '문서 읽는 법' : '받은 문서로 개발 시작하기'}>
+          {repo ? (
+            <p>압축을 풀고 <code>{serviceDocsDir(detail.project.servicePath)}/4-USERFLOW.md</code>에서 사용 방법을 확인하세요. 코딩 에이전트가 문서를 고칠 때 따를 규칙은 같은 폴더의 <code>AGENTS.md</code>에 있어요.</p>
+          ) : (
+            <p>새 프로젝트 폴더에 압축을 풀고, 그 폴더를 코딩 에이전트에서 여세요. 첫 요청으로 “docs/AGENTS.md를 읽고 docs/changes/001-mvp.md의 첫 작업을 구현해 줘”라고 입력하세요.</p>
+          )}
+        </Notice>
+      )}
+
       {repo && gate.ok && infoError && (
         infoError.connect ? (
           <Notice tone="warn" title="GitHub 연결이 필요합니다">

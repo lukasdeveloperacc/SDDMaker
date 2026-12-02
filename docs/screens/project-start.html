@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ko" data-frame="page">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>프로젝트 시작하기 · SDDMaker</title>
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; background: #f6f5f4; color: #000; font: 16px/1.5 Inter, system-ui, sans-serif }
+    main { margin: auto; max-width: 1280px; padding: 24px }
+    h1 { font-size: 26px }
+    form { display: grid; gap: 16px; padding: 24px; background: white; border: 1px solid #e6e6e6; border-radius: 12px }
+    h2 { margin: 0; font-size: 20px }
+    fieldset { border: 0; padding: 0; margin: 0 }
+    .field { display: grid; gap: 4px; font-size: 15px }
+    .field input, textarea { width: 100%; padding: 8px; font: inherit; border: 1px solid #a39e98; border-radius: 4px }
+    textarea { min-height: 120px }
+    p { margin: 0; color: #615d59; font-size: 14px }
+    button { padding: 8px 16px; font: inherit; border-radius: 5px; border: 1px solid #e6e6e6; background: white }
+    button:first-child { background: #0075de; color: white; border-color: #0075de }
+    :focus-visible { outline: 2px solid #005bab; outline-offset: 2px }
+  </style>
+</head>
+<body>
+  <main data-component="projects">
+    <h1>프로젝트</h1>
+    <form data-component="project-start">
+      <h2>프로젝트 시작하기</h2>
+      <fieldset data-component="start-mode">
+        <legend>어디에서 시작할까요?</legend>
+        <label><input type="radio" name="mode" checked> 아이디어로 시작</label>
+        <label><input type="radio" name="mode"> GitHub 저장소로 시작</label>
+      </fieldset>
+      <p>만들고 싶은 앱에 이름을 붙이고 한 줄로 설명해 주세요. 다음 화면에서 질문에 답하며 계획을 정리할 수 있어요.</p>
+      <label class="field" data-component="project-name">프로젝트 이름<input required placeholder="예: 우리 반 준비물 알림장"></label>
+      <label class="field" data-component="idea">아이디어<textarea required placeholder="예: 내일 필요한 준비물을 친구들과 함께 확인하고 싶어요."></textarea></label>
+      <details data-component="optional-settings">
+        <summary>선택 사항 · 디자인 문서 추가</summary>
+        <label class="field">디자인 문서 (DESIGN.md, 선택)<textarea></textarea></label>
+      </details>
+      <div data-component="actions"><button type="button">아이디어로 프로젝트 만들기</button> <button type="button">취소</button></div>
+    </form>
+  </main>
+</body>
+</html>

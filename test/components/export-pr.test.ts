@@ -152,6 +152,7 @@ describe('ExportPanel PR', () => {
     await flush();
     expect(fetchMock).not.toHaveBeenCalled();
     expect(button('PR 올리기')).toBeUndefined();
+    expect(host.textContent).toContain('docs/changes/001-mvp.md의 첫 작업');
     expect(host.querySelector('a[href="/api/projects/7/export"]')).not.toBeNull();
   });
 
