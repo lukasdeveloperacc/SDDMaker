@@ -19,8 +19,13 @@ import { apiError, parseId } from '@/server/http';
 import { repoDir } from '@/server/env';
 import { AgentError } from './agents/exec';
 import { buildDesignPrompt, buildDesignSystemPrompt, buildDocumentPrompt, repoEvidencePrompt } from './prompts';
-import { readRepoContext } from './repo-context';
+import { readRepoContext, serviceRunDirectory } from './repo-context';
 import { batchView } from './batch';
+import { getMigrationPlan, migrationDocumentPrompt } from './migration';
+import { auditBlockers, migrationAuditView } from './migration-audit';
+import { getMigrationRules } from './migration-rules';
+import { exportFiles, exportInput } from './export';
+import { migrationLinkBlockers } from './migration-links';
 import {
   batchPaths,
   batchInputDocsFor,
@@ -61,7 +66,39 @@ export function projectDetail(projectId: number): ProjectDetail | null {
       // Unavailable clone: do not fabricate absent originals.
     }
   }
-  return { project, interview, documents, running, batch: batchView(projectId), repoContext, exportGate: exportGate(documents) };
+  const migration = project.repo ? getMigrationPlan(projectId) : null;
+  const migrationAudit = migrationAuditView(projectId, migration);
+  const agreedRules = migration ? getMigrationRules(projectId) : '';
+  const gate = exportGate(documents);
+  if (migrationAudit) {
+    const outstanding = auditBlockers(migrationAudit);
+    if (outstanding.length) {
+      gate.ok = false;
+      const blocked = new Set(outstanding);
+      if (migrationAudit.incomplete) gate.blocking.push('원문 분석 미완료');
+      for (const entry of migration?.entries ?? []) {
+        if (blocked.has(entry.id)) gate.blocking.push(`${entry.sourcePath} · ${entry.startLine}행 · ${entry.heading}`);
+      }
+      for (const doc of documents) {
+        if (!doc.approve.ok) continue;
+        const items = auditBlockers(migrationAudit, doc.path);
+        if (items.length) doc.approve = { ok: false, code: 'precondition', reason: '이 문서에 연결된 이관 검토가 남았습니다', items };
+      }
+    }
+  }
+  if (migration && gate.ok) {
+    try {
+      const input = exportInput(project, documents, agreedRules);
+      // Preserved repository rules may contain historical links that a migration cannot edit.
+      const files = exportFiles(input.originalRules == null ? input : { ...input, originalRules: '' });
+      gate.blocking.push(...migrationLinkBlockers(projectId, migration.baselineCommit, files));
+    } catch {
+      gate.blocking.push('기준 커밋의 원본 규칙과 파일 링크를 확인할 수 없습니다.');
+    }
+    gate.ok = !gate.blocking.length;
+  }
+  return { project, interview, documents, running, batch: batchView(projectId, migration, migrationAudit),
+    repoContext, exportGate: gate, migration, migrationAudit, migrationRules: agreedRules };
 }
 
 export function documentView(projectId: number, path: string): DocumentView | null {
@@ -109,10 +146,13 @@ export function viewOf(ref: DocRef): DocumentView {
 
 // 저장소 프로젝트의 클론 폴더. 저장소가 없으면 undefined. 클론이 없으면 에이전트를 띄우기 전에 AgentError.
 export function runDirOf(projectId: number): string | undefined {
-  if (!getProject(projectId)?.repo) return undefined;
+  const project = getProject(projectId);
+  if (!project?.repo) return undefined;
   const dir = repoDir(projectId);
   if (!existsSync(dir)) throw new AgentError('agent_failed', '저장소 클론이 없습니다. 프로젝트를 다시 만드세요');
-  return dir;
+  const scoped = serviceRunDirectory(dir, project.servicePath ?? '');
+  if (!scoped) throw new AgentError('agent_failed', '서비스 폴더를 확인할 수 없습니다');
+  return scoped;
 }
 
 export function generationRepoEvidence(projectId: number): string {
@@ -131,7 +171,7 @@ export function designPrompt(projectId: number, base: string | null, feedback?: 
     inputDocs: designInputDocs(listDocuments(projectId)),
     feedback,
     repo: project.repo,
-  });
+  }) + (project.repo ? migrationDocumentPrompt(projectId, '2-DESIGN.md') : '');
 }
 
 // 디자인 시스템 페이지 프롬프트. 저장된 디자인 문서가 있어야 부른다. feedback이 있으면 현재 페이지를 함께 넣는다.
@@ -144,7 +184,7 @@ export function designSystemPrompt(projectId: number, feedback?: string): string
     inputDocs: designInputDocs(listDocuments(projectId)),
     ...(feedback !== undefined && project.designHtml ? { current: project.designHtml, feedback } : {}),
     repo: project.repo,
-  });
+  }) + (project.repo ? migrationDocumentPrompt(projectId, '2-DESIGN.md') : '');
 }
 
 // 생성 프롬프트 조립. feedback이 있으면 현재 본문을 함께 넣는다.
@@ -161,7 +201,9 @@ export function generationPrompt(projectId: number, path: string, feedback?: str
   const anchor = path.startsWith('screens/')
     ? screens.map((p) => docs.find((d) => d.path === p)!).find((d) => d.path !== path && d.status === 'approved')
     : undefined;
+  const migration = project.repo ? migrationDocumentPrompt(projectId, path) : '';
   return buildDocumentPrompt({
+    migratesScreen: !!migration && path.startsWith('screens/'),
     path,
     idea: project.idea,
     summary: rec?.status === 'approved' ? rec.summary : null,
@@ -176,5 +218,5 @@ export function generationPrompt(projectId: number, path: string, feedback?: str
     ...(project.repo
       ? { repo: { name: project.repo, ...(context ? { baseline: context.baselineCommit } : {}) }, ...(context ? { repoContext: context } : {}) }
       : {}),
-  });
+  }) + migration;
 }

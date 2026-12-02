@@ -24,6 +24,7 @@ projects 1 ── *    documents   (문서 경로마다 하나)
 | `idea` | 사용자가 처음 입력한 앱 아이디어 |
 | `design_md` | 사용자가 넣은 디자인 문서 (없으면 NULL). 생성 입력과 `2-DESIGN.md` 내보내기에 그대로 쓴다 |
 | `repo` | GitHub 저장소 `owner/repo` (없으면 NULL). 기존 DB는 열 때 `ALTER TABLE`로 열을 추가한다. 클론 폴더는 `<데이터 폴더>/repos/<id>`로 정해져 저장하지 않는다 ([requirements/github.md](requirements/github.md)) |
+| `service_path` | 저장소 루트 기준 서비스 디렉터리. 빈 문자열은 루트이며 이전 프로젝트에도 이 기본값을 적용한다 |
 | `created_at` | 생성 시각 |
 
 ### `interviews`
@@ -68,6 +69,18 @@ projects 1 ── *    documents   (문서 경로마다 하나)
 - "목록에서 빠짐"은 저장하지 않는다. 승인된 `0-PRODUCT.md`·`4-USERFLOW.md`의 링크와 비교해 계산한다.
 - 생성 순서는 DB에 두지 않고 경로로 코드에서 정한다.
 - 화면 정의서의 보내기 전 주석은 저장하지 않는다 (브라우저에만 둔다).
+
+### 서비스 문서 이관
+
+서비스 경로는 프로젝트에 저장하고 각 문서의 `path`는 서비스 안 `docs/` 기준으로 관리한다.
+
+| 테이블 | 저장하는 내용 |
+| --- | --- |
+| `migration_plans` | 프로젝트별 기준 커밋, 원문 절, 대상 문서, 코드 근거, 검토 결정과 처리한 항목 수 |
+| `migration_audits` | 프로젝트와 원문 항목별 검사 판정·사유·인용·사용자의 해결 사유. 입력 해시로 초안 편집 전의 판단을 구분한다 |
+| `migration_rule_proposals` | 사용자가 합의해 내보낼 추가 문서 규칙. 프로젝트당 한 건 |
+
+[이관·검토 흐름](requirements/documents.md#기존-서비스의-원문-이관-검토)
 
 ## 키·제약조건
 

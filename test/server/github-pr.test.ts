@@ -2,6 +2,10 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import JSZip from 'jszip';
+import { GET as exportZip } from '@/app/api/projects/[id]/export/route';
+import { readRepoContext } from '@/server/repo-context';
+import { runDirOf } from '@/server/documents';
 import { GET, POST } from '@/app/api/projects/[id]/pr/route';
 import { POST as createProjectPOST } from '@/app/api/projects/route';
 import { exportFiles } from '@/server/export';
@@ -28,11 +32,11 @@ afterEach(() => {
 });
 
 // 저장소 프로젝트 하나를 만들고 모든 문서를 승인해 둔다. 가짜 gh가 복제할 원격은 seedRemote로 만든다.
-async function repoProject(opts?: Parameters<typeof seedRemote>[0]): Promise<{ id: number; remote: SeededRemote }> {
+async function repoProject(opts?: Parameters<typeof seedRemote>[0], servicePath?: string): Promise<{ id: number; remote: SeededRemote }> {
   const remote = seedRemote(opts);
   cleanups.push(remote.cleanup);
   process.env.FAKE_GH_REMOTE = remote.remote;
-  const res = await createProjectPOST(jsonReq('POST', `${URL_BASE}/api/projects`, { repo: 'octo/app', name: '', idea: '' }));
+  const res = await createProjectPOST(jsonReq('POST', `${URL_BASE}/api/projects`, { repo: 'octo/app', name: '', idea: '', servicePath }));
   expect(res.status).toBe(201);
   const { project } = (await res.json()) as { project: { id: number } };
   for (const d of listDocuments(project.id)) {
@@ -93,6 +97,38 @@ describe('GET /api/projects/:id/pr', () => {
     expect(body.overwrites).toEqual(['docs/0-PRODUCT.md']);
     expect(body.baselineCommit).toBe(body.remoteCommit);
     expect(body.reviewToken).toMatch(/^[a-f0-9]{64}$/);
+  });
+
+  it('서비스 문맥·실행 폴더·ZIP·PR 범위가 같고 다른 서비스와 기존 규칙을 보존한다', async () => {
+    const service = 'services/datahub';
+    const docs = service + '/docs';
+    const rules = '\uFEFF# 서비스 규칙\r\n';
+    const files = {
+      'docs/0-PRODUCT.md': 'root product',
+      'services/other/docs/0-PRODUCT.md': 'other product',
+      [docs + '/0-PRODUCT.md']: 'service product',
+      [docs + '/AGENTS.md']: rules,
+    };
+    const { id, remote } = await repoProject({ files }, service);
+    expect(runDirOf(id)).toBe(path.join(repoDir(id), service));
+    const context = readRepoContext(id, ['0-PRODUCT.md']);
+    expect(context.originals.map((entry) => entry.path)).toEqual([docs + '/0-PRODUCT.md', docs + '/AGENTS.md']);
+    expect(context.originals[0].originalText).toBe('service product');
+
+    const preview = await (await call('GET', id)).json();
+    expect(preview.overwrites.sort()).toEqual([docs + '/0-PRODUCT.md', docs + '/AGENTS.md']);
+    expect(preview.files.every((file: string) => file.startsWith(docs + '/'))).toBe(true);
+    const zipResponse = await exportZip(new Request(URL_BASE), ctx({ id: String(id) }));
+    const zip = await JSZip.loadAsync(await zipResponse.arrayBuffer());
+    expect(Object.values(zip.files).filter((f) => !f.dir).map((f) => f.name).sort()).toEqual([...preview.files].sort());
+    expect(await zip.file(docs + '/AGENTS.md')!.async('string')).toBe(rules);
+    expect((await call('POST', id)).status).toBe(201);
+    const [branch] = prBranches(remote.remote);
+    const changed = git(['-C', remote.remote, 'diff', '--name-only', 'main', branch]).trim().split('\n');
+    expect(changed).toContain(docs + '/0-PRODUCT.md');
+    expect(changed.every((file) => file.startsWith(docs + '/'))).toBe(true);
+    expect(git(['-C', remote.remote, 'show', branch + ':' + docs + '/AGENTS.md'])).toBe(rules);
+    expectClean(id);
   });
 
   it('권한이 읽기뿐이면 canPush:false로 200을 준다', async () => {

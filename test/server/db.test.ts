@@ -68,7 +68,7 @@ describe('DB 모듈', () => {
         INSERT INTO projects (name, idea, created_at) VALUES ('old', 'i', '2020-01-01T00:00:00.000Z');`);
       old.close();
       const rows = listProjects();
-      expect(rows.map((r) => [r.name, r.repo])).toEqual([['old', null]]);
+      expect(rows.map((r) => [r.name, r.repo, r.servicePath])).toEqual([['old', null, '']]);
     } finally {
       getDb().close();
       delete globalThis.__sddmakerDb;

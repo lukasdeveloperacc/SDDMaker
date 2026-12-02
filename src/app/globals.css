@@ -722,3 +722,17 @@ input, textarea { caret-color: var(--color-primary); }
   .connection-mark { width: 36px; height: 36px; }
   .connection-actions .btn { min-height: 44px; }
 }
+
+.migration-paths, .migration-panel { min-width: 0; overflow-wrap: anywhere; }
+.migration-paths p, .migration-panel h3, .migration-panel h4, .migration-panel p { margin: 0; }
+.migration-filters, .migration-compare { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-md); }
+.migration-compare > section { min-width: 0; align-content: start; }
+.migration-compare pre { max-height: 48vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.migration-evidence { margin: var(--space-xs) 0; padding-left: var(--space-xl); }
+.migration-entry blockquote { margin: var(--space-xs) 0; padding-left: var(--space-md); border-left: 2px solid var(--color-hairline); white-space: pre-wrap; }
+.migration-section, .migration-rules { border-top: 1px solid var(--color-hairline); padding-top: var(--space-md); }
+.migration-rules summary { cursor: pointer; }
+.migration-rules > div { margin-top: var(--space-md); }
+@media (max-width: 800px) {
+  .migration-filters, .migration-compare { grid-template-columns: minmax(0, 1fr); }
+}

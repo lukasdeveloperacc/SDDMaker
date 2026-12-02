@@ -177,7 +177,7 @@ export async function createPr(i: { projectId: number; repo: string; files: PrFi
   try {
     await runGit(clone, ['-c', 'core.symlinks=false', 'worktree', 'add', '--detach', wt, baselineCommit], signal);
     writeFiles(wt, i.files);
-    await runGit(wt, ['add', 'docs'], signal);
+    await runGit(wt, ['--literal-pathspecs', 'add', '--', ...i.files.map((f) => f.path)], signal);
     const diff = await spawnCli('git', ['-C', wt, 'diff', '--cached', '--quiet'], { signal, timeoutMs: RUN_TIMEOUT_MS, timeoutError: prTimeout() });
     if (diff.code === 0) throw new GithubError('pr_failed', '올릴 변경이 없습니다');
     const author = COMMIT_USER(user.login, user.id);

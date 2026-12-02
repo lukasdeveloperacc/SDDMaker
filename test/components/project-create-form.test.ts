@@ -31,6 +31,26 @@ function described(el: HTMLElement) { const id = el.getAttribute('aria-described
 function json(status: number, body: unknown) { return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }); }
 
 describe('CreateProjectForm mode interactions', () => {
+  it('previews a selected service, associates a missing directory error, and submits the corrected path', async () => {
+    await render();
+    await click(host.querySelector<HTMLInputElement>('input[name="project-mode"][value="existing"]')!);
+    await input(field('GitHub 저장소')!, 'owner/mono');
+    const scope = field('서비스 경로 (선택)')!;
+    await input(scope, '../other');
+    await submitFromButton();
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(scope);
+    await input(scope, 'services/data');
+    expect(host.textContent).toContain('services/data/docs/');
+    fetchMock.mockResolvedValueOnce(json(400, { code: 'invalid_input', message: '선택한 폴더가 없습니다.', items: ['servicePath'] }));
+    await submitFromButton();
+    expect(described(scope)).toContain('선택한 폴더가 없습니다.');
+    await input(scope, 'services/datahub');
+    fetchMock.mockResolvedValueOnce(json(201, { project: { id: 4 } }));
+    await submitFromButton();
+    expect(JSON.parse(fetchMock.mock.calls.at(-1)![1].body)).toMatchObject({ repo: 'owner/mono', servicePath: 'services/datahub' });
+    expect(router.push).toHaveBeenCalledWith('/projects/4');
+  });
   it('requires a repository for existing mode and omits a retained repository from new mode submission', async () => {
     await render();
     await click(host.querySelector<HTMLInputElement>('input[name="project-mode"][value="existing"]')!);

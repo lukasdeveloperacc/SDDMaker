@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { readdirSync, renameSync, rmSync, statSync } from 'node:fs';
 import path from 'node:path';
+import { parseServicePath } from '@/lib/repo-scope';
+import { hasServiceTree } from '@/server/repo-context';
 import { createProject, deleteProject } from '@/server/db';
 import { projectSummaries } from '@/server/documents';
 import { AgentError } from '@/server/agents/exec';
@@ -32,19 +34,22 @@ export async function POST(req: Request) {
   const rawRepo = typeof body.repo === 'string' ? body.repo.trim() : '';
   if (body.mode !== undefined && body.mode !== 'existing' && body.mode !== 'new') return apiError(400, 'invalid_input', '프로젝트 유형을 확인하세요');
   if ((body.mode === 'existing' && rawRepo === '') || (body.mode === 'new' && rawRepo !== '')) return apiError(400, 'invalid_input', '프로젝트 유형과 저장소 입력을 확인하세요');
+  const servicePath = parseServicePath(body.servicePath);
+  if (servicePath === null || (servicePath && !rawRepo)) return apiError(400, 'invalid_input', '저장소 안의 상대 서비스 경로를 입력하세요', ['servicePath']);
   if (rawRepo === '') {
     if (name === '' || idea === '') return apiError(400, 'invalid_input', '이름과 아이디어를 입력하세요');
     return json({ project: createProject({ name, idea, designMd }) }, 201);
   }
   const repo = parseRepo(rawRepo);
   if (!repo) return apiError(400, 'invalid_input', '저장소 주소 형식을 확인하세요 (owner/repo 또는 https://github.com/owner/repo)');
-  return createRepoProject(req, repo, name, idea, designMd);
+  return createRepoProject(req, repo, servicePath, name, idea, designMd);
 }
 
 // 저장소를 복제해 프로젝트를 만든다. 실패하면 행과 임시 폴더를 남기지 않는다.
 async function createRepoProject(
   req: Request,
   repo: string,
+  servicePath: string,
   name: string,
   idea: string,
   designMd: string | null,
@@ -56,7 +61,12 @@ async function createRepoProject(
     await ensureConnected();
     const info = await checkRepo(repo, req.signal);
     await cloneRepo(info.nameWithOwner, tmp, req.signal);
+    if (servicePath && !hasServiceTree(tmp, servicePath)) {
+      rmSync(tmp, { recursive: true, force: true });
+      return apiError(400, 'invalid_input', '기준 커밋에서 서비스 폴더를 찾을 수 없습니다', ['servicePath']);
+    }
     const project = createProject({
+      servicePath,
       name: name || info.nameWithOwner.slice(info.nameWithOwner.indexOf('/') + 1),
       idea,
       designMd,

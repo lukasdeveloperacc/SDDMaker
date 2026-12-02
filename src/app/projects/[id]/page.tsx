@@ -7,10 +7,11 @@ import { useParams } from 'next/navigation';
 import { AgentChoice } from '@/components/AgentChoice';
 import { RunSettings } from '@/components/RunSettings';
 import { InterviewPanel, interviewPhase } from '@/components/InterviewPanel';
-import { StageNav, DESIGN_KEY, EXPORT_KEY, INTERVIEW_KEY, defaultStageKey } from '@/components/StageNav';
+import { StageNav, DESIGN_KEY, EXPORT_KEY, INTERVIEW_KEY, MIGRATION_KEY, defaultStageKey } from '@/components/StageNav';
 import { ProjectHeader } from '@/components/projects/ProjectHeader';
 import { DocumentPanel } from '@/components/documents/DocumentPanel';
 import { BatchPanel } from '@/components/documents/BatchPanel';
+import { MigrationPanel } from '@/components/documents/MigrationPanel';
 import { SyncPanel } from '@/components/documents/SyncPanel';
 import { ExportPanel } from '@/components/documents/ExportPanel';
 import { DesignPanel } from '@/components/screens/DesignPanel';
@@ -32,6 +33,7 @@ export default function Page() {
   const [detail, setDetail] = useState<ProjectDetail | null>(null);
   const [loadError, setLoadError] = useState<{ notFound: boolean; message: string } | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
+  const [migrationEntry, setMigrationEntry] = useState('');
   const [trail, setTrail] = useState<string[]>([]);
   const [agent, setAgent] = useState<AgentName>('claude');
 
@@ -125,6 +127,8 @@ export default function Page() {
   let panel: ReactNode;
   if (current === INTERVIEW_KEY) {
     panel = <InterviewPanel projectId={id} detail={detail} refresh={refresh} />;
+  } else if (current === MIGRATION_KEY && detail.migration) {
+    panel = <MigrationPanel key={id} detail={detail} plan={detail.migration} refresh={refresh} selectedId={migrationEntry} onSelect={setMigrationEntry} onNavigate={navigate} />;
   } else if (current === EXPORT_KEY) {
     panel = <ExportPanel projectId={id} detail={detail} />;
   } else if (current === DESIGN_KEY) {
@@ -143,7 +147,7 @@ export default function Page() {
       />
     );
   } else {
-    panel = <DocumentPanel key={current} {...panelProps} path={current} />;
+    panel = <DocumentPanel key={current} {...panelProps} path={current} onReviewSource={entry => { setMigrationEntry(entry); navigate(MIGRATION_KEY); }} />;
   }
 
   return (

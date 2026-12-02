@@ -8,6 +8,7 @@ import { DesignDocInput } from '@/components/DesignDocInput';
 import { Button, Card, Notice, TextArea, TextInput } from '@/components/ui';
 import { api, ApiRequestError } from '@/lib/api';
 import type { ProjectResponse } from '@/lib/contract';
+import { parseServicePath, serviceDocsDir } from '@/lib/repo-scope';
 
 const stack: CSSProperties = { display: 'flex', flexDirection: 'column', gap: 'var(--space-md)', minWidth: 0, border: 0, margin: 0, padding: 0 };
 const row: CSSProperties = { display: 'flex', flexWrap: 'wrap', gap: 'var(--space-xs)' };
@@ -16,18 +17,20 @@ export interface ProjectInputErrors {
   name?: string;
   idea?: string;
   repo?: string;
+  servicePath?: string;
 }
 export type ProjectMode = 'existing' | 'new';
 
 // 저장소를 넣으면 이름과 아이디어는 선택이다(이름이 비면 저장소 이름을 쓴다). 형식 검사는 서버가 한다.
-export function checkProjectInput(name: string, idea: string, repo = '', mode: ProjectMode = repo.trim() ? 'existing' : 'new'): ProjectInputErrors | null {
+export function checkProjectInput(name: string, idea: string, repo = '', mode: ProjectMode = repo.trim() ? 'existing' : 'new', servicePath = ''): ProjectInputErrors | null {
   const errors: ProjectInputErrors = {};
   if (mode === 'existing' && repo.trim() === '') errors.repo = '기존 프로젝트에는 GitHub 저장소가 필요합니다.';
+  if (mode === 'existing' && parseServicePath(servicePath.trim()) === null) errors.servicePath = '저장소 안의 상대 경로를 입력하세요.';
   if (mode === 'new') {
     if (name.trim() === '') errors.name = '프로젝트 이름을 입력하세요.';
     if (idea.trim() === '') errors.idea = '아이디어를 입력하세요.';
   }
-  return errors.name || errors.idea || errors.repo ? errors : null;
+  return Object.keys(errors).length ? errors : null;
 }
 
 // 저장소를 넣으면 이름·아이디어는 선택이므로 그 오류를 지운다.
@@ -37,14 +40,15 @@ export function errorsAfterRepoChange(errors: ProjectInputErrors, repo: string):
 }
 
 // 저장소가 비어 있으면 repo 키를 보내지 않는다. 기존 요청 본문과 같다.
-export function buildProjectBody(name: string, idea: string, designMd: string, repo: string, mode: ProjectMode = repo.trim() ? 'existing' : 'new') {
-  const body: { name: string; idea: string; designMd: string; mode: ProjectMode; repo?: string } = {
+export function buildProjectBody(name: string, idea: string, designMd: string, repo: string, mode: ProjectMode = repo.trim() ? 'existing' : 'new', servicePath = '') {
+  const body: { name: string; idea: string; designMd: string; mode: ProjectMode; repo?: string; servicePath?: string } = {
     name: name.trim(),
     idea: idea.trim(),
     designMd,
     mode,
   };
   if (mode === 'existing' && repo.trim() !== '') body.repo = repo.trim();
+  if (body.repo && servicePath.trim() && servicePath.trim() !== '.') body.servicePath = servicePath.trim();
   return body;
 }
 
@@ -77,6 +81,7 @@ export function createErrorView(code: string, message: string, repoSubmitted: bo
 export function CreateProjectForm({ onCancel }: { onCancel: () => void }) {
   const router = useRouter();
   const [repo, setRepo] = useState('');
+  const [servicePath, setServicePath] = useState('');
   const [mode, setMode] = useState<ProjectMode>('new');
   const [name, setName] = useState('');
   const [idea, setIdea] = useState('');
@@ -87,6 +92,7 @@ export function CreateProjectForm({ onCancel }: { onCancel: () => void }) {
   const formRef = useRef<HTMLFormElement>(null);
 
   const hasRepo = mode === 'existing';
+  const scope = parseServicePath(servicePath.trim());
   const changeMode = (next: ProjectMode) => {
     setMode(next);
     setErrors({});
@@ -100,7 +106,7 @@ export function CreateProjectForm({ onCancel }: { onCancel: () => void }) {
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (busy) return;
-    const found = checkProjectInput(name, idea, repo, mode);
+    const found = checkProjectInput(name, idea, repo, mode, servicePath);
     setErrors(found ?? {});
     setErrorView(null);
     if (found) return;
@@ -108,12 +114,13 @@ export function CreateProjectForm({ onCancel }: { onCancel: () => void }) {
     setBusy(true);
     try {
       // designMd는 trim 없이 보낸다. 서버가 빈 값이면 NULL로 둔다.
-      const res = await api<ProjectResponse>('POST', '/api/projects', buildProjectBody(name, idea, designMd, repo, mode));
+      const res = await api<ProjectResponse>('POST', '/api/projects', buildProjectBody(name, idea, designMd, repo, mode, servicePath));
       router.push(`/projects/${res.project.id}`);
     } catch (err) {
       if (err instanceof ApiRequestError) {
         const view = createErrorView(err.code, err.message, hasRepo);
-        if (view.target === 'repo') setErrors({ repo: view.message });
+        if (err.items?.includes('servicePath')) setErrors({ servicePath: err.message });
+        else if (view.target === 'repo') setErrors({ repo: view.message });
         else setErrorView(view);
       } else {
         setErrorView({ target: 'notice', message: '프로젝트를 만들지 못했습니다.' });
@@ -156,6 +163,16 @@ export function CreateProjectForm({ onCancel }: { onCancel: () => void }) {
             placeholder="owner/repo 또는 https://github.com/owner/repo"
             error={errors.repo}
           />}
+          {hasRepo && <>
+            <TextInput label="서비스 경로 (선택)" value={servicePath}
+              placeholder="비우면 저장소 루트"
+              onChange={(event) => { setServicePath(event.target.value); setErrors((old) => ({ ...old, servicePath: undefined })); }}
+              error={errors.servicePath} />
+            {scope !== null && <div className="caption migration-paths">
+              <p>읽을 코드 <code>{scope ? scope + '/' : './'}</code></p>
+              <p>원문 및 결과 문서 <code>{serviceDocsDir(scope)}/</code></p>
+            </div>}
+          </>}
           <TextInput
             label={hasRepo ? '프로젝트 이름 (선택)' : '프로젝트 이름'}
             value={name}

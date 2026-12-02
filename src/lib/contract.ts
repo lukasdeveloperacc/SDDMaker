@@ -36,7 +36,7 @@ export interface ApiError { code: HttpErrorCode; message: string; items?: string
 
 export type Gate = { ok: true } | { ok: false; code: HttpErrorCode; reason: string; items?: string[] };
 
-export interface Project { id: number; name: string; idea: string; designMd: string | null; designHtml: string | null; createdAt: string; repo: string | null } // repo: 'owner/repo'
+export interface Project { id: number; name: string; idea: string; designMd: string | null; designHtml: string | null; createdAt: string; repo: string | null; servicePath?: string } // repo: 'owner/repo'
 export interface ProjectSummary {
   id: number; name: string; createdAt: string;
   interviewStatus: InterviewStatus | null;
@@ -77,6 +77,7 @@ export interface BatchView {
   reviewToken: string;
 }
 export type BatchEvent =
+  | { event: 'mapping'; data: { done: number; total: number } }
   | { event: 'progress'; data: { batch: BatchView } }
   | { event: 'done'; data: { batch: BatchView } }
   | { event: 'delta'; data: { path: string; text: string } }
@@ -87,6 +88,9 @@ export const MAX_PARALLEL = 3;
 export interface RunProgress { total: number; done: string[]; active: string[]; failed: string[] }
 export interface ProjectDetail {
   project: Project;
+  migration?: import('./migration').MigrationPlan | null;
+  migrationAudit?: import('./migration-audit').MigrationAudit | null;
+  migrationRules?: string;
   batch: BatchView | null;
   repoContext: RepoContext | null;
   interview: Interview | null;

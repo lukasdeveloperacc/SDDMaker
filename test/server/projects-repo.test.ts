@@ -81,6 +81,18 @@ describe('저장소로 프로젝트 만들기', () => {
     expect((await res.json()).code).toBe('invalid_input');
   });
 
+  it('서비스 경로는 기준 커밋의 실제 디렉터리여야 한다', async () => {
+    remote({ symlinkDocs: true });
+    const before = projectCount();
+    for (const servicePath of ['../outside', '/absolute', '.git/objects', 'README.md', 'missing', 'docs', 'docs/nested']) {
+      const response = await create({ repo: 'octo/app', servicePath });
+      expect(await response.json()).toMatchObject({ code: 'invalid_input', items: ['servicePath'] });
+      expect(response.status).toBe(400);
+    }
+    expect(tmpEntries()).toEqual([]);
+    expect(projectCount()).toBe(before);
+  });
+
   it('주소 형식이 잘못되면 400이고 행과 폴더를 만들지 않는다', async () => {
     remote();
     const before = projectCount();

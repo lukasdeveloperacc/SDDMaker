@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui';
 export const INTERVIEW_KEY = 'interview';
 export const DESIGN_KEY = 'design';
 export const EXPORT_KEY = 'export';
+export const MIGRATION_KEY = 'migration';
 
 // 인터뷰가 끝났는지(승인 또는 건너뜀). 끝나야 기본 문서를 만들 수 있다.
 export function isInterviewDone(interview: Interview | null): boolean {
@@ -15,6 +16,7 @@ export function isInterviewDone(interview: Interview | null): boolean {
 // 화면 차례인데 디자인 문서가 아직 없으면 화면 대신 디자인 단계를 연다 (화면은 디자인 문서가 있어야 만든다).
 export function defaultStageKey(detail: ProjectDetail): string {
   if (!isInterviewDone(detail.interview)) return INTERVIEW_KEY;
+  if (detail.migration && detail.batch?.state === 'completed' && detail.documents.some(doc => doc.status === 'draft')) return MIGRATION_KEY;
   const open = detail.documents.find((d) => d.status !== 'approved' && !d.missingFromList);
   if (open?.kind === 'screen' && !hasDesign(detail)) return DESIGN_KEY;
   return open ? open.path : EXPORT_KEY;
@@ -129,6 +131,7 @@ export function StageNav({
         <label htmlFor={selectId}>단계</label>
         <select id={selectId} value={selected} onChange={(event) => onSelect(event.target.value)}>
           <option value={INTERVIEW_KEY}>인터뷰 · {INTERVIEW_TEXT[ivKey].text}</option>
+          {detail.migration && <option value={MIGRATION_KEY}>원문 이관 검토</option>}
           {(['base', 'requirement', 'screen', 'change'] as const).map((kind) => (
             <Fragment key={kind}>
               {kind === 'screen' && designStage && <option value={DESIGN_KEY}>디자인 문서 · {designText}</option>}
@@ -141,6 +144,9 @@ export function StageNav({
         </select>
       </div>
       <div className="stage-desktop-list">
+      {detail.migration && <Group title="저장소 문서">
+        <Item label="원문 이관 검토" selected={selected === MIGRATION_KEY} onSelect={() => onSelect(MIGRATION_KEY)} badges={[]} />
+      </Group>}
       <Group title="인터뷰">
         <Item
           label="인터뷰"

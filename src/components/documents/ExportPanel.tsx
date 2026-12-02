@@ -7,6 +7,7 @@ import { NO_PUSH_TEXT, PrDialog, prErrorView, type PrError } from '@/components/
 import { Button, Notice } from '@/components/ui';
 import { api } from '@/lib/api';
 import type { PrInfoResponse, ProjectDetail } from '@/lib/contract';
+import { serviceDocsDir } from '@/lib/repo-scope';
 
 const row: CSSProperties = { display: 'flex', flexWrap: 'wrap', gap: 'var(--space-xs)', alignItems: 'center' };
 
@@ -41,7 +42,7 @@ export function ExportPanel({ projectId, detail }: { projectId: number; detail: 
   return (
     <div className="stack">
       <h2 className="h3">내보내기</h2>
-      <p className="caption">승인된 문서 세트를 docs/ 폴더 구조의 zip으로 받습니다.</p>
+      <p className="caption">승인된 문서 세트를 {serviceDocsDir(detail.project.servicePath)}/ 폴더 구조의 zip으로 받습니다.</p>
 
       {gate.ok ? (
         <div style={row}>

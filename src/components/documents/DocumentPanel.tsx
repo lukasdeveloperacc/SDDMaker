@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from 'react';
 import type { ProjectDetail, RepoContext } from '@/lib/contract';
 import { docApiPath } from '@/lib/contract';
+import { serviceDocsDir } from '@/lib/repo-scope';
 import { api, ApiRequestError } from '@/lib/api';
 import { useAgentRun } from '@/lib/use-agent-run';
 import { useAgentChoice } from '@/components/AgentChoice';
@@ -80,7 +81,7 @@ function OriginalView({ baseline, item }: { baseline: string; item: RepoContext[
   );
 }
 
-export function DocumentPanel({ projectId, detail, path, refresh, onNavigate }: PanelProps) {
+export function DocumentPanel({ projectId, detail, path, refresh, onNavigate, onReviewSource }: PanelProps & { onReviewSource?: (id: string) => void }) {
   const [state, setState] = useState<Local>({ path: '', feedback: '', writing: false, edit: null, error: null });
   const agent = useAgentChoice();
   const [saving, setSaving] = useState(false);
@@ -160,7 +161,8 @@ export function DocumentPanel({ projectId, detail, path, refresh, onNavigate }: 
 
   // 저장소 원본은 본문과 같은 탭 줄의 마지막 탭이다.
   const repo = detail.repoContext;
-  const original = repo?.originals.find((item) => item.path === `docs/${doc.path}`);
+  const sections = detail.migration?.entries.filter(item => item.targetPath === path) ?? [];
+  const original = repo?.originals.find((item) => item.path === `${serviceDocsDir(detail.project.servicePath)}/${doc.path}`);
   const originalView = repo && original ? <OriginalView baseline={repo.baselineCommit} item={original} /> : null;
   const extra = originalView ? { label: '저장소 원본', content: originalView } : undefined;
 
@@ -263,6 +265,9 @@ export function DocumentPanel({ projectId, detail, path, refresh, onNavigate }: 
   return (
     <section className="stack">
       <h2 className="h3">{doc.path}</h2>
+      {sections.length > 0 && onReviewSource && <div>
+        <Button variant="utility" onClick={() => onReviewSource(sections[0].id)}>연결된 원문 {sections.length}개 검토</Button>
+      </div>}
       <DocActions
         projectId={projectId}
         doc={doc}

@@ -27,7 +27,7 @@
 | 화면 정의서 (HTML 목업, 화면 간 링크로 넘겨 보는 프로토타입, 컴포넌트 선택·그리기 주석으로 수정) | [requirements/screens.md](requirements/screens.md) |
 | 에이전트 연동 (구독 로그인 CLI, 단계별 선택, 사용량 표시) | [requirements/agent-cli.md](requirements/agent-cli.md) |
 | 승인 문서 zip 내보내기 | [requirements/export.md](requirements/export.md) |
-| GitHub 저장소에서 현재 코드 기준 문서 만들기, 승인 문서 PR 올리기 | [requirements/github.md](requirements/github.md) |
+| GitHub 저장소나 그 안의 서비스에서 원문 절과 현재 코드 근거를 연결해 SDD 초안을 만들고 승인 문서를 PR로 올리기 | [requirements/github.md](requirements/github.md) |
 
 ### 생성하는 문서 세트
 
@@ -40,7 +40,7 @@ SDDMaker 자신의 [docs 규칙](AGENTS.md)과 같은 구조로 만든다. 받�
 | `screens/<화면>.html` | `4-USERFLOW.md`의 화면 목록마다 하나씩 에이전트가 생성 (화면이 있는 앱만) |
 | `changes/001-mvp.md` | 에이전트가 생성 (MVP 변경 기록) |
 | `2-DESIGN.md` | 문서 행이 아니라 프로젝트의 디자인 문서이며 디자인 단계에서 만든다. 사용자가 넣은 문서(가진 것이 없으면 [getdesign.md](https://getdesign.md/)에서 골라 붙여 넣는다)가 있으면 그 값·원칙은 그대로 두고 필요한 것만 덧붙여 생성하고, 없으면 앞 문서에서 새로 만든다. 저장은 사용자가 한다(승인 상태 없음). 화면이 있는 앱은 필요하다 |
-| `AGENTS.md` (문서 규칙) | 생성하지 않는다. 저장소 원본을 보존하고 없을 때만 SDDMaker의 [docs 규칙](AGENTS.md)을 넣는다 |
+| `AGENTS.md` (문서 규칙) | 저장소 원본을 보존하고 없으면 SDDMaker의 [docs 규칙](AGENTS.md)을 쓴다. 이관 중 사용자가 합의해 저장한 추가 규칙은 끝에 덧붙인다 |
 
 ## 제외 범위 (MVP)
 

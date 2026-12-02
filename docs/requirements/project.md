@@ -38,8 +38,8 @@ SDD 문서를 만들 앱 하나를 프로젝트로 등록하고, 진행 상태�
 | 메서드·경로 | 요청 | 응답 |
 | --- | --- | --- |
 | `GET /api/projects` | — | 프로젝트 목록 + 진행 상태 |
-| `POST /api/projects` | `{ name?, idea?, designMd?, repo?, mode? }` | 201 `{ project }`. `mode` 조건은 아래 R1 |
-| `GET /api/projects/:id` | — | 프로젝트, 인터뷰(메시지 포함), 문서 목록, `batch`, `repoContext`, 실행/내보내기 상태 |
+| `POST /api/projects` | `{ name?, idea?, designMd?, repo?, servicePath?, mode? }` | 201 `{ project }`. `mode` 조건은 아래 R1 |
+| `GET /api/projects/:id` | — | 프로젝트, 인터뷰(메시지 포함), 문서 목록, `batch`, `repoContext`, `migration`(원문 이관 계획), `migrationAudit`(검토 판정), `migrationRules`(합의한 규칙), 실행/내보내기 상태 |
 | `PUT /api/projects/:id/design` | `{ designMd }` | 저장된 디자인 문서 (빈 값이면 제거) |
 | `POST /api/projects/:id/design/generate` | `{ agent, base?, feedback? }` | SSE — 디자인 문서 본문 (저장하지 않음). [screens.md](screens.md#디자인-단계) |
 | `DELETE /api/projects/:id` | — | 204 |
@@ -57,6 +57,7 @@ SDD 문서를 만들 앱 하나를 프로젝트로 등록하고, 진행 상태�
 서버 계약과 생성 화면의 유형 선택/전환 UX는 구현되어 표적 자동/컴포넌트 검증을 통과했다. 전체 테스트·타입 검사·린트·빌드는 통과했다. 브라우저 조작은 이 문서 확정 시점에 미검증이다.
 
 - 생성 화면은 한국어 **기존 프로젝트** / **새 프로젝트**를 명시적으로 선택하게 한다. 기존 프로젝트는 GitHub 저장소가 필수이고 이름/아이디어는 선택이다. 새 프로젝트는 이름/아이디어가 필수이며 저장소를 제출하지 않는다. 연결 오류·클론 실패는 입력/연결 단계에서 설명하고 반쪽 프로젝트를 남기지 않는다.
+- 기존 프로젝트의 서비스 경로는 기본값이 저장소 루트다. 하위 서비스를 고르면 선택한 경로의 코드와 문서를 읽고, 같은 위치의 `docs/`를 결과 경로로 보여 준다. 예를 들어 `services/datahub`를 선택하면 결과는 `services/datahub/docs/`에 둔다. 서비스 경로가 없던 기존 프로젝트는 루트를 사용한다. [GitHub 저장소](github.md#저장소에서-프로젝트-만들기)
 - 입력 검증 오류는 로컬 필수값 검사와 서버의 필드 오류 모두 해당 입력의 `aria-invalid`와 `aria-describedby`로 연결한다. 기존 도움말 ID를 유지하면서 오류 설명 ID를 추가하고, 제출 실패 후에는 현재 유형에서 첫 번째 오류 입력으로 포커스를 옮겨 키보드·보조 기술 사용자가 오류 위치와 내용을 확인할 수 있게 한다.
 - 유형 전환 시 사용자가 쓴 값은 화면 안에 유지하되 비활성 유형의 저장소를 숨겨 제출하지 않는다. 새 프로젝트의 디자인 입력과 기존 수동 흐름은 유지한다.
 - `POST /api/projects`의 `mode?: 'existing' | 'new'`는 선택 필드다. 명시한 `existing`에 저장소가 없거나 `new`에 저장소가 있으면 `invalid_input` 400이다. 잘못된 mode 값도 400이다. 필드를 생략한 기존 클라이언트는 저장소 유무의 종전 추론을 유지한다. 저장된 프로젝트는 `repo`로 유형을 판단하고 DB mode 열/마이그레이션은 만들지 않는다.

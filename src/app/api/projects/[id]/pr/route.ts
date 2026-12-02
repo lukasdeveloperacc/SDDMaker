@@ -1,11 +1,9 @@
 import { projectDetail } from '@/server/documents';
-import { exportFiles } from '@/server/export';
+import { exportFiles, exportInput } from '@/server/export';
 import { createPr, prInfo, PrBlockedError, type PrFile } from '@/server/github-pr';
 import { GithubError } from '@/server/github';
 import { apiError, json, parseId, readJson } from '@/server/http';
-import { readDocRules } from '@/server/prompts';
 import { acquireRun } from '@/server/runtime';
-import { readOriginalRules } from '@/server/repo-context';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -16,16 +14,10 @@ function ready(rawId: string): { projectId: number; repo: string; files: PrFile[
   const detail = projectId === null ? null : projectDetail(projectId);
   if (!detail || !detail.project.repo) return apiError(404, 'not_found', '저장소가 연결된 프로젝트를 찾을 수 없습니다');
   if (!detail.exportGate.ok) {
-    return apiError(409, 'export_blocked', '승인되지 않았거나 목록에서 빠진 문서가 있습니다', detail.exportGate.blocking);
+    return apiError(409, 'export_blocked', '문서 승인과 이관 검토 항목을 확인하세요', detail.exportGate.blocking);
   }
   try {
-    const files = exportFiles({
-      designMd: detail.project.designMd,
-      designHtml: detail.project.designHtml,
-      docs: detail.documents.map((d) => ({ path: d.path, content: d.content })),
-      rules: readDocRules(),
-      originalRules: readOriginalRules(detail.project.id),
-    });
+    const files = exportFiles(exportInput(detail.project, detail.documents, detail.migrationRules));
     return { projectId: detail.project.id, repo: detail.project.repo, files };
   } catch (e) {
     if (e && typeof e === 'object' && 'code' in e && e.code === 'export_blocked') {

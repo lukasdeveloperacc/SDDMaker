@@ -47,7 +47,7 @@ describe('BatchPanel', () => {
     expect(host.querySelector('select, input, .agent-picker')).toBeNull();
     await click(button('남은 초안 이어 만들기')!);
     await flush();
-    expect(fetchMock).toHaveBeenCalledWith('/api/projects/9/batch', expect.objectContaining({ body: JSON.stringify({ agent: 'codex' }) }));
+    expect(fetchMock).toHaveBeenCalledWith('/api/projects/9/batch', expect.objectContaining({ body: JSON.stringify({ agent: 'codex', migrate: true }) }));
   });
 
   it('keeps batch approval disabled for partial results and flagged drafts', async () => {
@@ -78,7 +78,7 @@ describe('BatchPanel', () => {
     await render(detail());
     await click(button('남은 초안 이어 만들기')!);
     await flush();
-    expect(fetchMock).toHaveBeenCalledWith('/api/projects/9/batch', expect.objectContaining({ method: 'POST', body: JSON.stringify({ agent: 'claude' }) }));
+    expect(fetchMock).toHaveBeenCalledWith('/api/projects/9/batch', expect.objectContaining({ method: 'POST', body: JSON.stringify({ agent: 'claude', migrate: true }) }));
     // 에이전트 선택기에서 고른 모델·강도를 담은 헤더가 함께 간다
     expect((fetchMock.mock.calls[0][1] as { headers: Record<string, string> }).headers).toHaveProperty('x-agent-options');
     expect(refresh).toHaveBeenCalled();

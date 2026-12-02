@@ -37,6 +37,9 @@ export function getDb(): Database.Database {
   if (!(db.prepare('PRAGMA table_info(projects)').all() as { name: string }[]).some((c) => c.name === 'design_html')) {
     db.exec('ALTER TABLE projects ADD COLUMN design_html TEXT');
   }
+  if (!(db.prepare('PRAGMA table_info(projects)').all() as { name: string }[]).some((c) => c.name === 'service_path')) {
+    db.exec("ALTER TABLE projects ADD COLUMN service_path TEXT NOT NULL DEFAULT ''");
+  }
   globalThis.__sddmakerDb = { file, db };
   return db;
 }
@@ -49,10 +52,10 @@ export function tx<T>(fn: () => T): T {
 const now = () => new Date().toISOString();
 
 interface ProjectRow {
-  id: number; name: string; idea: string; design_md: string | null; design_html: string | null; created_at: string; repo: string | null;
+  id: number; name: string; idea: string; design_md: string | null; design_html: string | null; created_at: string; repo: string | null; service_path: string;
 }
 function toProject(r: ProjectRow): Project {
-  return { id: r.id, name: r.name, idea: r.idea, designMd: r.design_md, designHtml: r.design_html, createdAt: r.created_at, repo: r.repo };
+  return { id: r.id, name: r.name, idea: r.idea, designMd: r.design_md, designHtml: r.design_html, createdAt: r.created_at, repo: r.repo, servicePath: r.service_path };
 }
 
 interface InterviewRow {
@@ -82,11 +85,11 @@ function toDocument(r: DocumentRow): DocumentRecord {
   };
 }
 
-export function createProject(i: { name: string; idea: string; designMd: string | null; repo?: string | null }): Project {
+export function createProject(i: { name: string; idea: string; designMd: string | null; repo?: string | null; servicePath?: string }): Project {
   return tx(() => {
     const info = getDb()
-      .prepare('INSERT INTO projects (name, idea, design_md, created_at, repo) VALUES (?, ?, ?, ?, ?)')
-      .run(i.name, i.idea, i.designMd, now(), i.repo ?? null);
+      .prepare('INSERT INTO projects (name, idea, design_md, created_at, repo, service_path) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(i.name, i.idea, i.designMd, now(), i.repo ?? null, i.servicePath ?? '');
     const id = Number(info.lastInsertRowid);
     insertEmptyDocuments(id, [...BASE_DOCS, i.repo ? BASELINE_DOC : CHANGE_DOC]);
     return getProject(id) as Project;

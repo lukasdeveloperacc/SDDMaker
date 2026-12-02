@@ -77,6 +77,7 @@ export function buildDocumentPrompt(i: {
   current?: string; feedback?: string;
   anchor?: { path: string; content: string }; // 이미 승인된 다른 화면 (화면 생성에서만)
   repoContext?: RepoContext;
+  migratesScreen?: boolean;
   repo?: { name: string; baseline?: string }; // 저장소 프로젝트일 때만 (owner/repo, 기준 커밋)
 }): string {
   const isChange = i.path === CHANGE_DOC || i.path === BASELINE_DOC;
@@ -89,7 +90,8 @@ export function buildDocumentPrompt(i: {
     '',
     '## 출력 규칙',
     '- 문서 본문만 출력한다 (서두·맺음말 없음).',
-    i.repo && !isScreen ? REPO_IMPLEMENTED : '- 구현 전 상태이므로 `예정`을 표시한다.',
+    i.migratesScreen ? '- 기존 서비스의 실제 화면·검증된 근거에서 확인한 상태를 정적 HTML로 재현한다. 없는 상태는 만들어내지 않는다.'
+      : i.repo && !isScreen ? REPO_IMPLEMENTED : '- 구현 전 상태이므로 `예정`을 표시한다.',
     ...(i.repo ? [...REPO_GUARD, ...(isScreen ? [] : ['- 구현됨 주장마다 실제 상대 소스 경로와 심볼을 근거로 쓴다. 줄 번호는 아는 경우에만 쓴다. 별도 `확인 필요` 절에 미확인 제품 의도·정책과 기존 문서 충돌을 기록한다.'])] : []),
     ...(i.designMd === null || i.designMd.trim() === ''
       ? ['- 디자인 문서가 없으면 2-DESIGN.md를 링크하지 않는다.']
